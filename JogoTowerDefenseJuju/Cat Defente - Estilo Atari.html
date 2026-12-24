@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gatos vs Cães Robôs - Defesa da Muralha</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #1a1a2e;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    font-family: 'Courier New', monospace;
+    color: #fff;
+    user-select: none;
+  }
+  #game-container {
+    position: relative;
+    border: 3px solid #e94560;
+    border-radius: 8px;
+    box-shadow: 0 0 30px rgba(233, 69, 96, 0.5);
+    overflow: hidden;
+  }
+  canvas { display: block; background: #0f0f23; }
+  #overlay {
+    position: absolute;
+    top: 0; left: 0; width: 100%; height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: rgba(15, 15, 35, 0.85);
+    text-align: center;
+    padding: 20px;
+    transition: opacity 0.3s;
+  }
+  #overlay.hidden { opacity: 0; pointer-events: none; }
+  #overlay h1 {
+    font-size: 28px;
+    color: #e94560;
+    margin-bottom: 10px;
+    text-shadow: 0 0 10px #e94560;
+  }
+  #overlay p { font-size: 14px; margin-bottom: 15px; color: #ccc; line-height: 1.5; }
+  #overlay button {
+    background: #e94560;
+    color: #fff;
+    border: none;
+    padding: 12px 30px;
+    font-size: 18px;
+    font-family: inherit;
+    border-radius: 6px;
+    cursor: pointer;
+    font-weight: bold;
+    transition: transform 0.1s, background 0.2s;
+  }
+  #overlay button:hover { background: #ff5c7a; transform: scale(1.05); }
+  #overlay button:active { transform: scale(0.95); }
+  .controls { font-size: 12px; color: #888; margin-top: 15px; }
+  #hud {
+    display: flex;
+    justify-content: space-between;
+    width: 100%;
+    padding: 8px 15px;
+    background: #16213e;
+    border-bottom: 2px solid #e94560;
+    font-size: 14px;
+    font-weight: bold;
+  }
+  #hud span { color: #ffd700; }
+</style>
+</head>
+<body>
+<div id="game-container">
+  <div id="hud">
+    <div>🐱 Pontos: <span id="score">0</span></div>
+    <div>❤️ Vidas: <span id="lives">3</span></div>
+    <div>🌊 Onda: <span id="wave">1</span></div>
+  </div>
+  <canvas id="canvas" width="800" height="600"></canvas>
+  <div id="overlay">
+    <h1>🐱 Gatos vs Cães Robôs 🤖</h1>
+    <p>Os cães robôs querem invadir a muralha dos gatos!<br>Defenda com seus gatos arremessadores de peixe.</p>
+    <button id="start-btn">Começar</button>
+    <div class="controls">⬅️ ➡️ ou A/D: mover | Espaço: atirar | P: pausar</div>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+const W = canvas.width, H = canvas.height;
+
+const overlay = document.getElementById('overlay');
+const startBtn = document.getElementById('start-btn');
+const scoreEl = document.getElementById('score');
+const livesEl = document.getElementById('lives');
+const waveEl = document.getElementById('wave');
+
+let game = null;
+
+// ====== Sprites desenhados via canvas (sem assets externos) ======
+function drawCat(ctx, x, y, size, color, earColor, eyeColor, flip = false) {
+  ctx.save();
+  ctx.translate(x, y);
+  if (flip) ctx.scale(-1, 1);
+  const s = size / 30;
+  // corpo
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.ellipse(0, 5 * s, 14 * s, 12 * s, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // cabeça
+  ctx.beginPath();
+  ctx.ellipse(0, -8 * s, 11 * s, 10 * s, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // orelhas
+  ctx.beginPath();
+  ctx.moveTo(-9 * s, -14 * s);
+  ctx.lineTo(-11 * s, -24 * s);
+  ctx.lineTo(-3 * s, -17 * s);
+  ctx.closePath();
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(9 * s, -14 * s);
+  ctx.lineTo(11 * s, -24 * s);
+  ctx.lineTo(3 * s, -17 * s);
+  ctx.closePath();
+  ctx.fill();
+  // olhos
+  ctx.fillStyle = eyeColor;
+  ctx.beginPath();
+  ctx.arc(-4 * s, -9 * s, 2.5 * s, 0, Math.PI * 2);
+  ctx.arc(4 * s, -9 * s, 2.5 * s, 0, Math.PI * 2);
+  ctx.fill();
+  // pupilas
+  ctx.fillStyle = '#000';
+  ctx.beginPath();
+  ctx.arc(-4 * s, -9 * s, 1.2 * s, 0, Math.PI * 2);
+  ctx.arc(4 * s, -9 * s, 1.2 * s, 0, Math.PI * 2);
+  ctx.fill();
+  // nariz
+  ctx.fillStyle = '#ff9999';
+  ctx.beginPath();
+  ctx.arc(0, -5 * s, 1.2 * s, 0, Math.PI * 2);
+  ctx.fill();
+  // bigodes
+  ctx.strokeStyle = 'rgba(255,255,255,0.6)';
+  ctx.lineWidth = 0.8 * s;
+  ctx.beginPath();
+  ctx.moveTo(-5 * s, -4 * s); ctx.lineTo(-15 * s, -6 * s);
+  ctx.moveTo(-5 * s, -3 * s); ctx.lineTo(-15 * s, -2 * s);
+  ctx.moveTo(5 * s, -4 * s); ctx.lineTo(15 * s, -6 * s);
+  ctx.moveTo(5 * s, -3 * s); ctx.lineTo(15 * s, -2 * s);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawRobotDog(ctx, x, y, size, color, eyeColor) {
+  ctx.save();
+  ctx.translate(x, y);
+  const s = size / 30;
+  // corpo (quadrado metálico)
+  ctx.fillStyle = color;
+  ctx.fillRect(-12 * s, -2 * s, 24 * s, 16 * s);
+  // cabeça
+  ctx.fillStyle = '#5a5a6e';
+  ctx.fillRect(-10 * s, -14 * s, 20 * s, 12 * s);
+  // orelhas robóticas
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(-10 * s, -14 * s);
+  ctx.lineTo(-12 * s, -24 * s);
+  ctx.lineTo(-4 * s, -14 * s);
+  ctx.closePath();
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(10 * s, -14 * s);
+  ctx.lineTo(12 * s, -24 * s);
+  ctx.lineTo(4 * s, -14 * s);
+  ctx.closePath();
+  ctx.fill();
+  // olhos (LEDs)
+  ctx.fillStyle = eyeColor;
+  ctx.beginPath();
+  ctx.arc(-4 * s, -8 * s, 2.5 * s, 0, Math.PI * 2);
+  ctx.arc(4 * s, -8 * s, 2.5 * s, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.shadowColor = eyeColor;
+  ctx.shadowBlur = 8;
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  // boca (grade)
+  ctx.strokeStyle = '#222';
+  ctx.lineWidth = 1 * s;
+  ctx.beginPath();
+  ctx.moveTo(-6 * s, -2 * s); ctx.lineTo(-6 * s, 2 * s);
+  ctx.moveTo(-2 * s, -2 * s); ctx.lineTo(-2 * s, 2 * s);
+  ctx.moveTo(2 * s, -2 * s); ctx.lineTo(2 * s, 2 * s);
+  ctx.moveTo(6 * s, -2 * s); ctx.lineTo(6 * s, 2 * s);
+  ctx.stroke();
+  // antena
+  ctx.strokeStyle = '#888';
+  ctx.lineWidth = 1.5 * s;
+  ctx.beginPath();
+  ctx.moveTo(0, -14 * s);
+  ctx.lineTo(0, -22 * s);
+  ctx.stroke();
+  ctx.fillStyle = '#ff3333';
+  ctx.beginPath();
+  ctx.arc(0, -23 * s, 2 * s, 0, Math.PI * 2);
+  ctx.fill();
+  // pernas
+  ctx.fillStyle = color;
+  ctx.fillRect(-11 * s, 14 * s, 4 * s, 6 * s);
+  ctx.fillRect(7 * s, 14 * s, 4 * s, 6 * s);
+  ctx.restore();
+}
+
+function drawFish(ctx, x, y, size) {
+  ctx.save();
+  ctx.translate(x, y);
+  const s = size / 20;
+  ctx.fillStyle = '#4fc3f7';
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 8 * s, 5 * s, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(8 * s, 0);
+  ctx.lineTo(14 * s, -5 * s);
+  ctx.lineTo(14 * s, 5 * s);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#fff';
+  ctx.beginPath();
+  ctx.arc(-3 * s, -1 * s, 1.5 * s, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#000';
+  ctx.beginPath();
+  ctx.arc(-3 * s, -1 * s, 0.7 * s, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawWall(ctx, y) {
+  // Muralha
+  const gradient = ctx.createLinearGradient(0, y, 0, H);
+  gradient.addColorStop(0, '#8d6e63');
+  gradient.addColorStop(1, '#5d4037');
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, y, W, H - y);
+  // tijolos
+  ctx.strokeStyle = 'rgba(0,0,0,0.3)';
+  ctx.lineWidth = 2;
+  for (let row = 0; row < 6; row++) {
+    for (let col = 0; col < 20; col++) {
+      const bx = col * 45 + (row % 2 ? 22 : 0);
+      const by = y + row * 18;
+      ctx.strokeRect(bx, by, 42, 16);
+    }
+  }
+  // ameias (topo)
+  ctx.fillStyle = '#8d6e63';
+  for (let i = 0; i < 20; i++) {
+    if (i % 2 === 0) ctx.fillRect(i * 45, y - 10, 45, 10);
+  }
+}
+
+// ====== Jogo ======
+function createGame() {
+  const state = {
+    running: true,
+    paused: false,
+    score: 0,
+    lives: 3,
+    wave: 1,
+    player: {
+      x: W / 2,
+      y: 510,
+      width: 40,
+      height: 40,
+      speed: 6,
+      cooldown: 0
+    },
+    bullets: [],
+    enemies: [],
+    enemyBullets: [],
+    particles: [],
+    stars: [],
+    keys: {},
+    waveTimer: 0,
+    gameOver: false,
+    victory: false,
+    startTime: performance.now()
+  };
+
+  // estrelas de fundo
+  for (let i = 0; i < 80; i++) {
+    state.stars.push({
+      x: Math.random() * W,
+      y: Math.random() * 500,
+      r: Math.random() * 1.5 + 0.5,
+      twinkle: Math.random() * Math.PI * 2
+    });
+  }
+
+  spawnWave(state);
+  return state;
+}
+
+function spawnWave(state) {
+  const wave = state.wave;
+  const rows = Math.min(2 + Math.floor(wave / 2), 4);
+  const cols = Math.min(5 + wave, 10);
+  const startX = 80;
+  const startY = 60;
+  const spacingX = 65;
+  const spacingY = 55;
+  state.enemies = [];
+
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      // padrão de movimento em grupo
+      const colType = (c + r) % 3;
+      let enemyType = 'basic';
+      let hp = 1;
+      if (colType === 1) { enemyType = 'fast'; hp = 1; }
+      else if (colType === 2) { enemyType = 'tank'; hp = 2; }
+      state.enemies.push({
+        x: startX + c * spacingX,
+        y: startY + r * spacingY,
+        baseX: startX + c * spacingX,
+        baseY: startY + r * spacingY,
+        width: 36,
+        height: 36,
+        type: enemyType,
+        hp: hp,
+        maxHp: hp,
+        alive: true,
+        phase: Math.random() * Math.PI * 2,
+        shootCooldown: Math.random() * 100 + 50
+      });
+    }
+  }
+  state.waveTimer = 0;
+}
+
+function resetGame() {
+  game = createGame();
+  updateHUD();
+}
+
+function updateHUD() {
+  scoreEl.textContent = game.score;
+  livesEl.textContent = game.lives;
+  waveEl.textContent = game.wave;
+}
+
+// ====== Input ======
+document.addEventListener('keydown', (e) => {
+  if (!game) return;
+  game.keys[e.key.toLowerCase()] = true;
+  if (e.key === ' ') e.preventDefault();
+  if (e.key.toLowerCase() === 'p' && !game.gameOver) {
+    game.paused = !game.paused;
+  }
+});
+document.addEventListener('keyup', (e) => {
+  if (!game) return;
+  game.keys[e.key.toLowerCase()] = false;
+});
+
+// ====== Update ======
+function update(dt) {
+  if (!game || game.gameOver || game.paused) return;
+
+  const player = game.player;
+  const left = game.keys['arrowleft'] || game.keys['a'];
+  const right = game.keys['arrowright'] || game.keys['d'];
+  if (left) player.x -= player.speed * dt * 60;
+  if (right) player.x += player.speed * dt * 60;
+  player.x = Math.max(30, Math.min(W - 30, player.x));
+
+  // tiro
+  if (player.cooldown > 0) player.cooldown -= dt;
+  if (game.keys[' '] && player.cooldown <= 0) {
+    game.bullets.push({
+      x: player.x,
+      y: player.y - 25,
+      vy: -500,
+      width: 8,
+      height: 12
+    });
+    player.cooldown = 0.25;
+  }
+
+  // balas do jogador
+  for (let i = game.bullets.length - 1; i >= 0; i--) {
+    const b = game.bullets[i];
+    b.y += b.vy * dt;
+    if (b.y < -20) {
+      game.bullets.splice(i, 1);
+      continue;
+    }
+    // colisão com inimigos
+    for (const e of game.enemies) {
+      if (!e.alive) continue;
+      if (Math.abs(b.x - e.x) < e.width / 2 + 4 &&
+          Math.abs(b.y - e.y) < e.height / 2 + 6) {
+        e.hp--;
+        createParticles(e.x, e.y, '#ff6b6b');
+        if (e.hp <= 0) {
+          e.alive = false;
+          game.score += e.type === 'tank' ? 20 : 10;
+          createParticles(e.x, e.y, '#ffd700', 15);
+        }
+        game.bullets.splice(i, 1);
+        updateHUD();
+        break;
+      }
+    }
+  }
+
+  // inimigos
+  let aliveCount = 0;
+  for (const e of game.enemies) {
+    if (!e.alive) continue;
+    aliveCount++;
+    // movimento oscilante
+    e.phase += dt * (e.type === 'fast' ? 3 : 1.5);
+    e.x = e.baseX + Math.sin(e.phase) * 25;
+    e.y = e.baseY + Math.sin(e.phase * 0.5) * 5 + (game.wave * 5);
+
+    // tiro dos inimigos
+    e.shootCooldown -= dt * 60;
+    if (e.shootCooldown <= 0 && e.y < 400) {
+      game.enemyBullets.push({
+        x: e.x,
+        y: e.y + 20,
+        vy: 180 + game.wave * 20,
+        width: 8,
+        height: 8
+      });
+      e.shootCooldown = 80 + Math.random() * 120 - game.wave * 5;
+      if (e.shootCooldown < 20) e.shootCooldown = 20;
+    }
+  }
+
+  // balas inimigas
+  for (let i = game.enemyBullets.length - 1; i >= 0; i--) {
+    const b = game.enemyBullets[i];
+    b.y += b.vy * dt;
+    if (b.y > H) {
+      game.enemyBullets.splice(i, 1);
+      continue;
+    }
+    // colisão com jogador
+    if (Math.abs(b.x - player.x) < 20 &&
+        Math.abs(b.y - player.y) < 20) {
+      game.enemyBullets.splice(i, 1);
+      playerHit();
+      if (game.gameOver) return;
+    }
+  }
+
+  // colisão inimigo com jogador
+  for (const e of game.enemies) {
+    if (!e.alive) continue;
+    if (Math.abs(e.x - player.x) < 30 && Math.abs(e.y - player.y) < 30) {
+      e.alive = false;
+      createParticles(e.x, e.y, '#ff6b6b', 20);
+      playerHit();
+      if (game.gameOver) return;
+    }
+  }
+
+  // partículas
+  for (let i = game.particles.length - 1; i >= 0; i--) {
+    const p = game.particles[i];
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.vy += 200 * dt;
+    p.life -= dt;
+    if (p.life <= 0) game.particles.splice(i, 1);
+  }
+
+  // próxima onda
+  if (aliveCount === 0) {
+    game.waveTimer += dt;
+    if (game.waveTimer > 1.5) {
+      game.wave++;
+      game.score += 50 * game.wave;
+      updateHUD();
+      spawnWave(game);
+      // recupera uma vida a cada 3 ondas
+      if (game.wave % 3 === 0 && game.lives < 5) {
+        game.lives++;
+        updateHUD();
+      }
+    }
+  }
+
+  // limpar inimigos mortos
+  game.enemies = game.enemies.filter(e => e.alive);
+}
+
+function playerHit() {
+  game.lives--;
+  createParticles(game.player.x, game.player.y, '#e94560', 25);
+  updateHUD();
+  if (game.lives <= 0) {
+    game.gameOver = true;
+    showOverlay('💀 Fim de Jogo', `Os cães robôs invadiram a muralha!<br>Pontuação final: <b>${game.score}</b><br>Onda alcançada: <b>${game.wave}</b>`, 'Jogar de Novo');
+  } else {
+    // piscar invulnerável
+    game.player.invulnerable = 1.5;
+  }
+}
+
+function createParticles(x, y, color, count = 8) {
+  for (let i = 0; i < count; i++) {
+    game.particles.push({
+      x, y,
+      vx: (Math.random() - 0.5) * 200,
+      vy: (Math.random() - 0.5) * 200,
+      life: 0.5 + Math.random() * 0.5,
+      color,
+      size: 2 + Math.random() * 3
+    });
+  }
+}
+
+// ====== Render ======
+function render() {
+  ctx.clearRect(0, 0, W, H);
+
+  // céu noturno
+  const skyGrad = ctx.createLinearGradient(0, 0, 0, 500);
+  skyGrad.addColorStop(0, '#0a0a1a');
+  skyGrad.addColorStop(1, '#1a1a3e');
+  ctx.fillStyle = skyGrad;
+  ctx.fillRect(0, 0, W, 500);
+
+  // estrelas
+  const t = performance.now() / 1000;
+  for (const s of game.stars) {
+    const alpha = 0.5 + 0.5 * Math.sin(t * 2 + s.twinkle);
+    ctx.fillStyle = `rgba(255,255,255,${alpha})`;
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // lua
+  ctx.fillStyle = 'rgba(255, 255, 200, 0.15)';
+  ctx.beginPath();
+  ctx.arc(680, 80, 40, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(255, 255, 200, 0.3)';
+  ctx.beginPath();
+  ctx.arc(680, 80, 25, 0, Math.PI * 2);
+  ctx.fill();
+
+  // muralha
+  drawWall(ctx, 520);
+
+  // partículas
+  for (const p of game.particles) {
+    ctx.globalAlpha = Math.max(0, p.life);
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  // inimigos
+  for (const e of game.enemies) {
+    if (!e.alive) continue;
+    let color = '#7a7a8e';
+    let eye = '#ff3333';
+    if (e.type === 'fast') { color = '#8e7a7a'; eye = '#ffaa00'; }
+    if (e.type === 'tank') { color = '#6e6e8a'; eye = '#ff00ff'; }
+    drawRobotDog(ctx, e.x, e.y, 36, color, eye);
+    // barra de vida
+    if (e.maxHp > 1) {
+      ctx.fillStyle = '#333';
+      ctx.fillRect(e.x - 15, e.y - 22, 30, 4);
+      ctx.fillStyle = '#4caf50';
+      ctx.fillRect(e.x - 15, e.y - 22, 30 * (e.hp / e.maxHp), 4);
+    }
+  }
+
+  // balas inimigas
+  for (const b of game.enemyBullets) {
+    ctx.fillStyle = '#ff4444';
+    ctx.shadowColor = '#ff4444';
+    ctx.shadowBlur = 10;
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+  }
+
+  // balas do jogador (peixes)
+  for (const b of game.bullets) {
+    drawFish(ctx, b.x, b.y, 20);
+  }
+
+  // jogador (gato)
+  if (game.lives > 0 && !game.gameOver) {
+    const blink = game.player.invulnerable > 0 && Math.floor(performance.now() / 100) % 2;
+    if (!blink) {
+      drawCat(ctx, game.player.x, game.player.y, 44, '#ff9800', '#e65100', '#4caf50');
+    }
+    if (game.player.invulnerable > 0) {
+      game.player.invulnerable -= 1 / 60;
+    }
+  }
+
+  // pausa
+  if (game.paused && !game.gameOver) {
+    ctx.fillStyle = 'rgba(0,0,0,0.5)';
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 40px Courier New';
+    ctx.textAlign = 'center';
+    ctx.fillText('⏸ PAUSADO', W / 2, H / 2);
+    ctx.font = '16px Courier New';
+    ctx.fillText('Pressione P para continuar', W / 2, H / 2 + 40);
+  }
+}
+
+// ====== Loop ======
+let lastTime = 0;
+function loop(timestamp) {
+  const dt = Math.min((timestamp - lastTime) / 1000, 0.05);
+  lastTime = timestamp;
+
+  if (game && !game.gameOver && !game.paused) {
+    update(dt);
+  }
+  if (game) render();
+
+  requestAnimationFrame(loop);
+}
+
+// ====== Overlay ======
+function showOverlay(title, text, btnText) {
+  overlay.classList.remove('hidden');
+  overlay.querySelector('h1').innerHTML = title;
+  overlay.querySelector('p').innerHTML = text;
+  startBtn.textContent = btnText;
+}
+
+startBtn.addEventListener('click', () => {
+  overlay.classList.add('hidden');
+  resetGame();
+});
+
+// ====== Init ======
+resetGame();
+overlay.classList.remove('hidden');
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

@@ -1,1848 +1,240 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Cat Defense: Defenda seu castelo com peixes!</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
-  <style>
-    * {
-      box-sizing: border-box;
-      user-select: none;
-      -webkit-user-select: none;
-      margin: 0;
-      padding: 0;
-    }
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ARCADE // DEV — Portal de Jogos</title>
+    
+    <!-- Tailwind CSS via CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Fontes Google: Inter e JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    
+    <!-- Configuração do Tailwind com a paleta tecnológica -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        bg: '#0a0c10',
+                        surface: '#12161f',
+                        border: '#222938',
+                        accent: '#00d2ff',
+                        accentHover: '#38dcff',
+                        muted: '#8b949e'
+                    }
+                }
+            }
+        }
+    </script>
 
-    html, body {
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      background: #1c5fb8;
-      font-family: 'Fredoka', 'Comic Sans MS', 'Trebuchet MS', sans-serif;
-      touch-action: none;
-    }
+    <style>
+        /* Estilos base e barra de rolagem minimalista */
+        body {
+            background-color: #0a0c10;
+            color: #e6edf3;
+            background-image: 
+                radial-gradient(circle at 50% 0%, rgba(0, 210, 255, 0.06) 0%, transparent 50%),
+                linear-gradient(to right, rgba(34, 41, 56, 0.15) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(34, 41, 56, 0.15) 1px, transparent 1px);
+            background-size: 100% 100%, 40px 40px, 40px 40px;
+        }
 
-    #game-wrapper {
-      position: relative;
-      width: 100vw;
-      height: 100vh;
-      overflow: hidden;
-      background: #2f87f5;
-    }
+        /* Efeito sutil de brilho e transição nos cards */
+        .game-card {
+            transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.25s ease, box-shadow 0.25s ease;
+        }
+        .game-card:hover {
+            transform: translateY(-4px);
+            border-color: rgba(0, 210, 255, 0.45);
+            box-shadow: 0 12px 30px -10px rgba(0, 210, 255, 0.12);
+        }
+        .game-card:hover .card-img {
+            transform: scale(1.05);
+        }
+        .card-img {
+            transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .card-img img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
 
-    canvas {
-      display: block;
-      width: 100%;
-      height: 100%;
-      cursor: crosshair;
-    }
-
-    /* Overlay Screens */
-    .overlay {
-      position: absolute;
-      inset: 0;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      pointer-events: none;
-      z-index: 20;
-      transition: opacity 0.25s ease;
-    }
-
-    .overlay.hidden {
-      opacity: 0;
-      pointer-events: none !important;
-      visibility: hidden;
-    }
-
-    .overlay.active {
-      opacity: 1;
-      pointer-events: auto;
-      visibility: visible;
-    }
-
-    /* Start Screen Sign inspired by img1-inicio */
-    #start-screen {
-      justify-content: flex-start;
-      padding-top: 6vh;
-      padding-left: 36vw;
-      padding-right: 4vw;
-      align-items: center;
-    }
-
-    @media (max-width: 768px) {
-      #start-screen {
-        padding-left: 4vw;
-        padding-top: 4vh;
-        justify-content: flex-start;
-      }
-    }
-
-    .title-board {
-      position: relative;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      transform: rotate(-1.5deg);
-      filter: drop-shadow(0 12px 18px rgba(0, 28, 74, 0.45));
-      margin-bottom: 18px;
-    }
-
-    .castle-crest {
-      width: 82%;
-      height: 36px;
-      background: linear-gradient(180deg, #1b3668 0%, #0e2042 100%);
-      border: 3px solid #09152e;
-      border-bottom: none;
-      border-radius: 10px 10px 0 0;
-      margin-bottom: -14px;
-      position: relative;
-      z-index: 1;
-      clip-path: polygon(
-        0% 100%, 0% 30%, 8% 30%, 8% 0%, 20% 0%, 20% 30%,
-        32% 30%, 32% 5%, 44% 5%, 44% 35%, 56% 35%, 56% 5%,
-        68% 5%, 68% 30%, 80% 30%, 80% 0%, 92% 0%, 92% 30%, 100% 30%, 100% 100%
-      );
-    }
-
-    .wood-sign {
-      position: relative;
-      z-index: 2;
-      background: linear-gradient(180deg, #d87a24 0%, #b45714 55%, #8a3c09 100%);
-      border: 5px solid #4a1e04;
-      border-radius: 22px;
-      padding: 18px 34px 20px;
-      box-shadow:
-        inset 0 4px 0 rgba(255, 215, 130, 0.45),
-        inset 0 -6px 0 rgba(62, 22, 2, 0.55),
-        0 8px 0 #3f1803;
-      text-align: center;
-      max-width: 560px;
-    }
-
-    .wood-sign::before,
-    .wood-sign::after {
-      content: "";
-      position: absolute;
-      width: 14px;
-      height: 14px;
-      border-radius: 50%;
-      background: radial-gradient(circle at 35% 35%, #d6dbe2, #6f7782 70%, #2c3138);
-      border: 2px solid #351605;
-      top: 12px;
-    }
-    .wood-sign::before { left: 12px; }
-    .wood-sign::after { right: 12px; }
-
-    .logo-row-1 {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 10px;
-      font-size: clamp(2.8rem, 7vw, 5.2rem);
-      font-weight: 700;
-      line-height: 0.9;
-      color: #ffde2e;
-      -webkit-text-stroke: 4px #451c04;
-      text-shadow: 0 6px 0 #451c04, 0 10px 14px rgba(0, 0, 0, 0.35);
-      letter-spacing: 1px;
-    }
-
-    .logo-row-2 {
-      font-size: clamp(2.5rem, 6.2vw, 4.7rem);
-      font-weight: 700;
-      line-height: 0.95;
-      color: #ffffff;
-      -webkit-text-stroke: 4px #102a56;
-      text-shadow: 0 6px 0 #102a56, 0 10px 14px rgba(0, 0, 0, 0.35);
-      margin-top: -4px;
-    }
-
-    .subtitle-pill {
-      margin-top: 12px;
-      display: inline-block;
-      background: rgba(11, 35, 77, 0.88);
-      border: 3px solid #ffffff;
-      border-radius: 999px;
-      padding: 6px 20px;
-      font-size: clamp(1rem, 2.2vw, 1.45rem);
-      font-weight: 700;
-      color: #ffffff;
-      text-shadow: 0 2px 0 #0a1f45;
-      box-shadow: 0 6px 12px rgba(0, 0, 0, 0.3);
-    }
-
-    .subtitle-pill span {
-      color: #ffe033;
-    }
-
-    /* Buttons */
-    .game-btn {
-      font-family: 'Fredoka', sans-serif;
-      font-weight: 700;
-      font-size: clamp(1.3rem, 2.8vw, 1.9rem);
-      letter-spacing: 1px;
-      color: #fff;
-      background: linear-gradient(180deg, #ffd633 0%, #f59e0b 55%, #d96b06 100%);
-      border: 4px solid #4a1e04;
-      border-radius: 999px;
-      padding: 14px 44px;
-      cursor: pointer;
-      box-shadow:
-        inset 0 4px 0 rgba(255, 255, 255, 0.55),
-        0 7px 0 #4a1e04,
-        0 12px 22px rgba(0, 0, 0, 0.38);
-      text-shadow: 0 3px 0 #6e2d04;
-      transition: transform 0.1s ease, box-shadow 0.1s ease, filter 0.15s ease;
-    }
-
-    .game-btn:hover {
-      filter: brightness(1.08);
-      transform: translateY(-2px);
-      box-shadow:
-        inset 0 4px 0 rgba(255, 255, 255, 0.65),
-        0 9px 0 #4a1e04,
-        0 15px 26px rgba(0, 0, 0, 0.42);
-    }
-
-    .game-btn:active {
-      transform: translateY(4px);
-      box-shadow:
-        inset 0 3px 0 rgba(255, 255, 255, 0.4),
-        0 3px 0 #4a1e04,
-        0 6px 12px rgba(0, 0, 0, 0.35);
-    }
-
-    .game-btn.blue {
-      background: linear-gradient(180deg, #4da3ff 0%, #1d6fe8 55%, #1248a8 100%);
-      border-color: #09255a;
-      box-shadow:
-        inset 0 4px 0 rgba(255, 255, 255, 0.5),
-        0 6px 0 #09255a,
-        0 10px 20px rgba(0, 0, 0, 0.35);
-      text-shadow: 0 2px 0 #0a2458;
-      font-size: clamp(1.05rem, 2.2vw, 1.35rem);
-      padding: 10px 28px;
-    }
-
-    /* HUD inspired by img2-batalha */
-    #hud {
-      position: absolute;
-      inset: 0;
-      pointer-events: none;
-      z-index: 15;
-      padding: 12px 16px;
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-    }
-
-    #hud.hidden {
-      display: none;
-    }
-
-    .hud-left {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-
-    .avatar-frame {
-      width: 68px;
-      height: 68px;
-      border-radius: 16px;
-      border: 4px solid #0e2550;
-      background: linear-gradient(180deg, #54b2ff, #1d6be0);
-      box-shadow: 0 4px 0 rgba(9, 24, 54, 0.7), inset 0 2px 0 rgba(255,255,255,0.45);
-      overflow: hidden;
-      flex-shrink: 0;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    .hud-stack {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-
-    .hud-pill {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      background: rgba(14, 34, 72, 0.86);
-      border: 3px solid rgba(130, 185, 255, 0.55);
-      border-radius: 16px;
-      padding: 4px 14px;
-      color: #ffffff;
-      font-weight: 700;
-      font-size: clamp(1rem, 2vw, 1.25rem);
-      text-shadow: 0 2px 0 rgba(0,0,0,0.6);
-      box-shadow: 0 4px 10px rgba(0,0,0,0.28);
-      backdrop-filter: blur(4px);
-    }
-
-    .hud-right {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-
-    .score-pill {
-      background: rgba(14, 34, 72, 0.88);
-      border: 3px solid rgba(130, 185, 255, 0.55);
-      border-radius: 18px;
-      padding: 6px 18px;
-      color: #fff;
-      font-weight: 700;
-      text-align: right;
-      line-height: 1.2;
-      font-size: clamp(0.95rem, 1.9vw, 1.22rem);
-      text-shadow: 0 2px 0 rgba(0,0,0,0.6);
-      box-shadow: 0 4px 10px rgba(0,0,0,0.28);
-    }
-
-    .score-pill .wave-text {
-      color: #ffe045;
-    }
-
-    .circle-btn {
-      pointer-events: auto;
-      width: 54px;
-      height: 54px;
-      border-radius: 50%;
-      border: 4px solid #092454;
-      background: linear-gradient(180deg, #4da8ff 0%, #1766e0 60%, #0e43a0 100%);
-      box-shadow: inset 0 3px 0 rgba(255,255,255,0.55), 0 4px 0 #092454, 0 8px 14px rgba(0,0,0,0.3);
-      color: #fff;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      transition: transform 0.1s ease;
-    }
-
-    .circle-btn:hover { transform: scale(1.06); }
-    .circle-btn:active { transform: scale(0.95); }
-
-    /* Wave Banner */
-    #wave-banner {
-      position: absolute;
-      top: 18%;
-      left: 50%;
-      transform: translateX(-50%) scale(0.8);
-      background: linear-gradient(180deg, #d87a24 0%, #9b440a 100%);
-      border: 5px solid #4a1e04;
-      border-radius: 20px;
-      padding: 12px 38px;
-      color: #ffe23b;
-      font-size: clamp(1.8rem, 4.5vw, 3rem);
-      font-weight: 700;
-      -webkit-text-stroke: 2px #4a1e04;
-      text-shadow: 0 4px 0 #4a1e04;
-      box-shadow: 0 8px 20px rgba(0,0,0,0.4);
-      z-index: 18;
-      pointer-events: none;
-      opacity: 0;
-      transition: opacity 0.25s ease, transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
-    }
-
-    #wave-banner.show {
-      opacity: 1;
-      transform: translateX(-50%) scale(1);
-    }
-
-    /* Pause Modal */
-    .modal-card {
-      background: linear-gradient(180deg, #1b4280 0%, #102a58 100%);
-      border: 5px solid #ffe045;
-      border-radius: 28px;
-      padding: 28px 36px;
-      text-align: center;
-      color: #fff;
-      box-shadow: 0 14px 36px rgba(0,0,0,0.55);
-      min-width: 280px;
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-      align-items: center;
-    }
-
-    .modal-card h2 {
-      font-size: 2.2rem;
-      color: #ffe045;
-      text-shadow: 0 4px 0 #091b3b;
-    }
-
-    /* End Screen inspired by img3-final */
-    #end-screen {
-      justify-content: flex-start;
-      padding-top: 6vh;
-      padding-left: 16vw;
-      padding-right: 4vw;
-      align-items: center;
-    }
-
-    @media (max-width: 768px) {
-      #end-screen {
-        padding-left: 4vw;
-        padding-top: 5vh;
-      }
-    }
-
-    .end-banner {
-      background: linear-gradient(180deg, #d87a24 0%, #ad5112 60%, #863907 100%);
-      border: 5px solid #4a1e04;
-      border-radius: 28px;
-      padding: 14px 36px;
-      display: flex;
-      align-items: center;
-      gap: 16px;
-      box-shadow: inset 0 4px 0 rgba(255,215,130,0.45), 0 8px 0 #3f1803, 0 14px 26px rgba(0,0,0,0.45);
-      margin-bottom: 18px;
-      transform: rotate(-1deg);
-    }
-
-    .end-banner h1 {
-      font-size: clamp(2.2rem, 5.5vw, 3.8rem);
-      color: #ffde2e;
-      -webkit-text-stroke: 3px #451c04;
-      text-shadow: 0 5px 0 #451c04;
-      line-height: 1;
-    }
-
-    .end-stats {
-      background: rgba(12, 34, 74, 0.9);
-      border: 4px solid #ffe045;
-      border-radius: 22px;
-      padding: 16px 32px;
-      color: #fff;
-      font-size: clamp(1.15rem, 2.5vw, 1.55rem);
-      font-weight: 700;
-      text-align: center;
-      margin-bottom: 20px;
-      box-shadow: 0 10px 24px rgba(0,0,0,0.4);
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-
-    .end-stats span {
-      color: #ffe045;
-    }
-  </style>
+        /* Scrollbar personalizada */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0a0c10;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #222938;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #303b52;
+        }
+    </style>
 </head>
-<body>
-  <div id="game-wrapper">
-    <canvas id="gameCanvas"></canvas>
+<body class="min-h-screen flex flex-col antialiased selection:bg-accent/30 selection:text-white">
 
-    <!-- HUD (Gameplay) -->
-    <div id="hud" class="hidden">
-      <div class="hud-left">
-        <div class="avatar-frame" title="Juju">
-          <svg viewBox="0 0 80 80" width="60" height="60">
-            <!-- Mini portrait of Juju -->
-            <circle cx="40" cy="44" r="28" fill="#fff7ec" stroke="#4a2614" stroke-width="3"/>
-            <!-- Orange ear left -->
-            <path d="M16 32 L12 8 L33 21 Z" fill="#e9781f" stroke="#4a2614" stroke-width="3" stroke-linejoin="round"/>
-            <path d="M18 27 L16 14 L29 22 Z" fill="#ffaba3"/>
-            <!-- Dark ear right -->
-            <path d="M64 32 L68 8 L47 21 Z" fill="#464549" stroke="#2d2b2e" stroke-width="3" stroke-linejoin="round"/>
-            <path d="M62 27 L64 14 L51 22 Z" fill="#ffaba3"/>
-            <!-- Patches -->
-            <path d="M14 40 Q22 20 42 22 Q34 40 16 48 Z" fill="#e9781f"/>
-            <path d="M66 42 Q60 22 44 22 Q50 38 66 46 Z" fill="#464549"/>
-            <!-- Happy eyes -->
-            <path d="M23 42 Q29 35 35 42" fill="none" stroke="#2d1912" stroke-width="3.5" stroke-linecap="round"/>
-            <path d="M45 42 Q51 35 57 42" fill="none" stroke="#2d1912" stroke-width="3.5" stroke-linecap="round"/>
-            <!-- Nose & joyful mouth -->
-            <polygon points="37,46 43,46 40,50" fill="#e85b6a"/>
-            <path d="M31 53 Q40 67 49 53 Z" fill="#9c2235" stroke="#4a2614" stroke-width="2"/>
-            <path d="M35 60 Q40 56 45 60 Q40 64 35 60 Z" fill="#ff7486"/>
-            <!-- Cape collar -->
-            <path d="M16 68 Q40 76 64 68 L68 78 L12 78 Z" fill="#d92121" stroke="#5c0d0d" stroke-width="2"/>
-            <circle cx="40" cy="70" r="7" fill="#ffd633" stroke="#855200" stroke-width="2"/>
-          </svg>
+    <!-- Cabeçalho Principal -->
+    <header class="w-full border-b border-border/80 bg-bg/80 backdrop-blur-md sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-6 py-5 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+            <!-- Identidade / Logo -->
+            <div>
+                <a href="./" class="inline-flex items-center gap-3 group">
+                    <!-- Logotipo SVG minimalista e tecnológico -->
+                    <div class="w-10 h-10 rounded-xl bg-surface border border-border flex items-center justify-center shadow-[0_0_16px_rgba(0,210,255,0.12)] group-hover:border-accent/60 group-hover:shadow-[0_0_20px_rgba(0,210,255,0.28)] transition-all duration-300 shrink-0">
+                        <img src="./imagens/DM Logo 2020.png" alt="">
+                    </div>
+                    <h1 class="font-mono text-xl sm:text-2xl font-semibold tracking-tight text-white">
+                        LELECOLÂNDIA <span class="text-accent">//</span> GAMES
+                    </h1>
+                </a>
+                <p class="text-sm text-muted mt-1">
+                    Coleção de jogos web inspirados nos personagens e 
+                    histórias da Lelecolândia e do Dicionário Miaurélio.
+                </p>
+            </div>
+
         </div>
-        <div class="hud-stack">
-          <div class="hud-pill">
-            <svg viewBox="0 0 24 24" width="24" height="24" fill="#ff3b47" stroke="#690e15" stroke-width="1.5">
-              <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
-            </svg>
-            <span id="lives-display">x 3</span>
-          </div>
-          <div class="hud-pill">
-            <svg viewBox="0 0 36 22" width="28" height="18">
-              <path d="M2 11 Q12 1 25 7 L34 2 L31 11 L34 20 L25 15 Q12 21 2 11 Z" fill="#5da6e8" stroke="#163c69" stroke-width="2"/>
-              <circle cx="10" cy="9" r="2" fill="#fff"/>
-              <circle cx="10" cy="9" r="1" fill="#0d223d"/>
-            </svg>
-            <span id="ammo-display" title="Munição Infinita">∞</span>
-          </div>
+    </header>
+
+    <!-- Conteúdo Principal -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-6 py-10">
+
+        <!-- Grid Responsivo de Cards (1 mobile, 2 tablet, 3 desktop) -->
+        <div id="gamesGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7">
+            <!-- Cards injetados dinamicamente pelo JavaScript -->
         </div>
-      </div>
 
-      <div class="hud-right">
-        <div class="score-pill">
-          <div>Pontuação: <span id="score-display">0</span></div>
-          <div class="wave-text">Onda: <span id="wave-display">1</span> / 5</div>
+    </main>
+
+    <!-- Rodapé Discreto -->
+    <footer class="border-t border-border/80 bg-bg/60 mt-12">
+        <div class="max-w-7xl mx-auto px-6 py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-muted">
+            <div class="flex items-center gap-2 font-mono">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                <span>Compatível com GitHub Pages</span>
+            </div>
         </div>
-        <button id="mute-btn" class="circle-btn" aria-label="Som" title="Som">
-          <svg id="icon-sound-on" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
-            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor"></polygon>
-            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
-            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
-          </svg>
-          <svg id="icon-sound-off" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="display:none;">
-            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor"></polygon>
-            <line x1="23" y1="9" x2="17" y2="15"></line>
-            <line x1="17" y1="9" x2="23" y2="15"></line>
-          </svg>
-        </button>
-        <button id="pause-btn" class="circle-btn" aria-label="Pausar" title="Pausar">
-          <svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor">
-            <rect x="6" y="4" width="4.5" height="16" rx="2"/>
-            <rect x="13.5" y="4" width="4.5" height="16" rx="2"/>
-          </svg>
-        </button>
-      </div>
-    </div>
+    </footer>
 
-    <!-- Wave Banner -->
-    <div id="wave-banner">Onda 1!</div>
-
-    <!-- Start Screen (img1-inicio inspired) -->
-    <div id="start-screen" class="overlay active">
-      <div class="title-board">
-        <div class="castle-crest"></div>
-        <div class="wood-sign">
-          <div class="logo-row-1">
-            <span>Cat</span>
-            <svg viewBox="0 0 64 64" width="54" height="54" style="filter: drop-shadow(0 4px 0 #451c04);">
-              <ellipse cx="32" cy="42" rx="16" ry="13" fill="#ffde2e" stroke="#451c04" stroke-width="4"/>
-              <ellipse cx="14" cy="28" rx="6.5" ry="8.5" transform="rotate(-20 14 28)" fill="#ffde2e" stroke="#451c04" stroke-width="4"/>
-              <ellipse cx="26" cy="18" rx="6.5" ry="8.5" transform="rotate(-8 26 18)" fill="#ffde2e" stroke="#451c04" stroke-width="4"/>
-              <ellipse cx="39" cy="18" rx="6.5" ry="8.5" transform="rotate(8 39 18)" fill="#ffde2e" stroke="#451c04" stroke-width="4"/>
-              <ellipse cx="50" cy="28" rx="6.5" ry="8.5" transform="rotate(20 50 28)" fill="#ffde2e" stroke="#451c04" stroke-width="4"/>
-            </svg>
-          </div>
-          <div class="logo-row-2">Defense</div>
-          <div class="subtitle-pill">Defenda seu castelo com <span>peixes!</span></div>
-        </div>
-      </div>
-      <button id="play-btn" class="game-btn">JOGAR</button>
-    </div>
-
-    <!-- Pause Modal -->
-    <div id="pause-screen" class="overlay hidden" style="background: rgba(6, 20, 46, 0.45); backdrop-filter: blur(3px);">
-      <div class="modal-card">
-        <h2>Jogo Pausado</h2>
-        <button id="resume-btn" class="game-btn">Continuar</button>
-        <button id="restart-pause-btn" class="game-btn blue">Reiniciar</button>
-      </div>
-    </div>
-
-    <!-- End Screen (img3-final inspired) -->
-    <div id="end-screen" class="overlay hidden">
-      <div class="end-banner">
-        <svg viewBox="0 0 64 64" width="44" height="44">
-          <ellipse cx="32" cy="42" rx="16" ry="13" fill="#ffde2e" stroke="#451c04" stroke-width="4"/>
-          <ellipse cx="14" cy="28" rx="6.5" ry="8.5" transform="rotate(-20 14 28)" fill="#ffde2e" stroke="#451c04" stroke-width="4"/>
-          <ellipse cx="26" cy="18" rx="6.5" ry="8.5" transform="rotate(-8 26 18)" fill="#ffde2e" stroke="#451c04" stroke-width="4"/>
-          <ellipse cx="39" cy="18" rx="6.5" ry="8.5" transform="rotate(8 39 18)" fill="#ffde2e" stroke="#451c04" stroke-width="4"/>
-          <ellipse cx="50" cy="28" rx="6.5" ry="8.5" transform="rotate(20 50 28)" fill="#ffde2e" stroke="#451c04" stroke-width="4"/>
-        </svg>
-        <h1 id="end-title">Fim de Jogo!</h1>
-        <svg viewBox="0 0 64 64" width="44" height="44">
-          <ellipse cx="32" cy="42" rx="16" ry="13" fill="#ffde2e" stroke="#451c04" stroke-width="4"/>
-          <ellipse cx="14" cy="28" rx="6.5" ry="8.5" transform="rotate(-20 14 28)" fill="#ffde2e" stroke="#451c04" stroke-width="4"/>
-          <ellipse cx="26" cy="18" rx="6.5" ry="8.5" transform="rotate(-8 26 18)" fill="#ffde2e" stroke="#451c04" stroke-width="4"/>
-          <ellipse cx="39" cy="18" rx="6.5" ry="8.5" transform="rotate(8 39 18)" fill="#ffde2e" stroke="#451c04" stroke-width="4"/>
-          <ellipse cx="50" cy="28" rx="6.5" ry="8.5" transform="rotate(20 50 28)" fill="#ffde2e" stroke="#451c04" stroke-width="4"/>
-        </svg>
-      </div>
-      <div class="end-stats">
-        <div>Pontuação Final: <span id="final-score">0</span></div>
-        <div>Onda Alcançada: <span id="final-wave">1 / 5</span></div>
-      </div>
-      <button id="play-again-btn" class="game-btn">Jogar Novamente</button>
-    </div>
-  </div>
-
-  <script>
-    (() => {
-      const canvas = document.getElementById('gameCanvas');
-      const ctx = canvas.getContext('2d');
-
-      // DOM elements
-      const startScreen = document.getElementById('start-screen');
-      const hud = document.getElementById('hud');
-      const pauseScreen = document.getElementById('pause-screen');
-      const endScreen = document.getElementById('end-screen');
-      const waveBanner = document.getElementById('wave-banner');
-
-      const livesDisplay = document.getElementById('lives-display');
-      const scoreDisplay = document.getElementById('score-display');
-      const waveDisplay = document.getElementById('wave-display');
-      const endTitle = document.getElementById('end-title');
-      const finalScore = document.getElementById('final-score');
-      const finalWave = document.getElementById('final-wave');
-
-      const playBtn = document.getElementById('play-btn');
-      const pauseBtn = document.getElementById('pause-btn');
-      const resumeBtn = document.getElementById('resume-btn');
-      const restartPauseBtn = document.getElementById('restart-pause-btn');
-      const playAgainBtn = document.getElementById('play-again-btn');
-      const muteBtn = document.getElementById('mute-btn');
-      const iconSoundOn = document.getElementById('icon-sound-on');
-      const iconSoundOff = document.getElementById('icon-sound-off');
-
-      // Sound System (Web Audio API)
-      const AudioFX = {
-        ctx: null,
-        muted: false,
-        init() {
-          if (!this.ctx) {
-            const AudioCtx = window.AudioContext || window.webkitAudioContext;
-            if (AudioCtx) this.ctx = new AudioCtx();
-          }
-          if (this.ctx && this.ctx.state === 'suspended') {
-            this.ctx.resume();
-          }
-        },
-        toggleMute() {
-          this.muted = !this.muted;
-          iconSoundOn.style.display = this.muted ? 'none' : 'block';
-          iconSoundOff.style.display = this.muted ? 'block' : 'none';
-        },
-        playThrow() {
-          if (this.muted || !this.ctx) return;
-          const now = this.ctx.currentTime;
-          const osc = this.ctx.createOscillator();
-          const gain = this.ctx.createGain();
-          osc.type = 'sine';
-          osc.frequency.setValueAtTime(280, now);
-          osc.frequency.exponentialRampToValueAtTime(620, now + 0.08);
-          osc.frequency.exponentialRampToValueAtTime(210, now + 0.16);
-          gain.gain.setValueAtTime(0.14, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
-          osc.connect(gain);
-          gain.connect(this.ctx.destination);
-          osc.start(now);
-          osc.stop(now + 0.18);
-        },
-        playHit() {
-          if (this.muted || !this.ctx) return;
-          const now = this.ctx.currentTime;
-          const osc = this.ctx.createOscillator();
-          const gain = this.ctx.createGain();
-          osc.type = 'triangle';
-          osc.frequency.setValueAtTime(520, now);
-          osc.frequency.exponentialRampToValueAtTime(160, now + 0.1);
-          gain.gain.setValueAtTime(0.2, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
-          osc.connect(gain);
-          gain.connect(this.ctx.destination);
-          osc.start(now);
-          osc.stop(now + 0.12);
-        },
-        playDefeat() {
-          if (this.muted || !this.ctx) return;
-          const now = this.ctx.currentTime;
-          [440, 587, 784].forEach((freq, i) => {
-            const osc = this.ctx.createOscillator();
-            const gain = this.ctx.createGain();
-            osc.type = 'sine';
-            osc.frequency.setValueAtTime(freq, now + i * 0.045);
-            gain.gain.setValueAtTime(0.12, now + i * 0.045);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.045 + 0.14);
-            osc.connect(gain);
-            gain.connect(this.ctx.destination);
-            osc.start(now + i * 0.045);
-            osc.stop(now + i * 0.045 + 0.15);
-          });
-        },
-        playDamage() {
-          if (this.muted || !this.ctx) return;
-          const now = this.ctx.currentTime;
-          const osc = this.ctx.createOscillator();
-          const gain = this.ctx.createGain();
-          osc.type = 'sawtooth';
-          osc.frequency.setValueAtTime(160, now);
-          osc.frequency.exponentialRampToValueAtTime(55, now + 0.28);
-          gain.gain.setValueAtTime(0.22, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
-          osc.connect(gain);
-          gain.connect(this.ctx.destination);
-          osc.start(now);
-          osc.stop(now + 0.32);
-        },
-        playWave() {
-          if (this.muted || !this.ctx) return;
-          const now = this.ctx.currentTime;
-          [392, 523.25, 659.25, 783.99].forEach((freq, i) => {
-            const osc = this.ctx.createOscillator();
-            const gain = this.ctx.createGain();
-            osc.type = 'triangle';
-            osc.frequency.setValueAtTime(freq, now + i * 0.09);
-            gain.gain.setValueAtTime(0.15, now + i * 0.09);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.09 + 0.25);
-            osc.connect(gain);
-            gain.connect(this.ctx.destination);
-            osc.start(now + i * 0.09);
-            osc.stop(now + i * 0.09 + 0.26);
-          });
-        }
-      };
-
-      // Game dimensions (virtual coordinate space scaled smoothly to viewport)
-      let W = window.innerWidth;
-      let H = window.innerHeight;
-      let dpr = Math.min(window.devicePixelRatio || 1, 2);
-
-      function resize() {
-        W = window.innerWidth;
-        H = window.innerHeight;
-        dpr = Math.min(window.devicePixelRatio || 1, 2);
-        canvas.width = Math.floor(W * dpr);
-        canvas.height = Math.floor(H * dpr);
-        canvas.style.width = W + 'px';
-        canvas.style.height = H + 'px';
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      }
-      window.addEventListener('resize', resize);
-      resize();
-
-      // Game state
-      let mode = 'start'; // 'start' | 'playing' | 'paused' | 'gameover' | 'victory'
-      let time = 0;
-      let score = 0;
-      let lives = 3;
-      let wave = 1;
-      const MAX_WAVES = 5;
-      let shakeTimer = 0;
-      let throwAnim = 0;
-      let throwCooldown = 0;
-      let pointerDown = false;
-      let pointerX = W * 0.65;
-      let pointerY = H * 0.68;
-
-      // Entities
-      let fishList = [];
-      let enemies = [];
-      let particles = [];
-      let popups = [];
-      let clouds = [
-        { x: 0.12, y: 0.14, s: 1.0, v: 0.006 },
-        { x: 0.42, y: 0.10, s: 1.25, v: 0.004 },
-        { x: 0.72, y: 0.16, s: 0.9, v: 0.007 },
-        { x: 0.91, y: 0.11, s: 1.1, v: 0.005 },
-        { x: 0.25, y: 0.26, s: 0.75, v: 0.0045 }
-      ];
-
-      // Wave spawner config
-      let waveQueue = [];
-      let spawnTimer = 0;
-      let waveTransitionTimer = 0;
-      let bannerTimer = 0;
-
-      const WAVES = [
-        { small: 6, bulldog: 0, interval: 1.45, speedMult: 1.0 },
-        { small: 8, bulldog: 1, interval: 1.25, speedMult: 1.1 },
-        { small: 9, bulldog: 2, interval: 1.12, speedMult: 1.18 },
-        { small: 11, bulldog: 3, interval: 1.0, speedMult: 1.25 },
-        { small: 12, bulldog: 4, interval: 0.9, speedMult: 1.32 }
-      ];
-
-      function buildWave(waveNum) {
-        const cfg = WAVES[waveNum - 1];
-        const q = [];
-        for (let i = 0; i < cfg.small; i++) q.push('small');
-        for (let i = 0; i < cfg.bulldog; i++) q.push('bulldog');
-        // Shuffle slightly but keep bulldog towards middle/end
-        for (let i = q.length - 1; i > 0; i--) {
-          const j = Math.floor(Math.random() * (i + 1));
-          [q[i], q[j]] = [q[j], q[i]];
-        }
-        if (cfg.bulldog > 0) {
-          q.push('bulldog');
-        }
-        waveQueue = q;
-        spawnTimer = 0.8;
-        showWaveBanner(`Onda ${waveNum}!`);
-        AudioFX.playWave();
-      }
-
-      function showWaveBanner(text) {
-        waveBanner.textContent = text;
-        waveBanner.classList.add('show');
-        bannerTimer = 2.0;
-      }
-
-      function resetGame() {
-        score = 0;
-        lives = 3;
-        wave = 1;
-        fishList = [];
-        enemies = [];
-        particles = [];
-        popups = [];
-        shakeTimer = 0;
-        throwAnim = 0;
-        throwCooldown = 0;
-        waveTransitionTimer = 0;
-        updateHUD();
-        buildWave(1);
-      }
-
-      function updateHUD() {
-        livesDisplay.textContent = `x ${lives}`;
-        scoreDisplay.textContent = score.toLocaleString('pt-BR');
-        waveDisplay.textContent = wave;
-      }
-
-      // Tower & Hero anchor coordinates
-      function getCastleLayout() {
-        const scale = Math.min(W / 1280, H / 720);
-        const towerX = Math.max(80, W * 0.14);
-        const towerTopY = H * 0.56;
-        const jujuX = towerX + Math.max(24, 34 * scale);
-        const jujuY = towerTopY - 22 * scale;
-        const throwOriginX = jujuX + 46 * scale;
-        const throwOriginY = jujuY - 36 * scale;
-        return { scale, towerX, towerTopY, jujuX, jujuY, throwOriginX, throwOriginY };
-      }
-
-      // Compute parabolic fish launch velocity to hit target (tx, ty)
-      function computeLaunchVelocity(ox, oy, tx, ty) {
-        const gravity = Math.max(780, H * 1.15);
-        const dist = Math.hypot(tx - ox, ty - oy);
-        const flightTime = Math.max(0.32, Math.min(0.88, dist / (Math.max(W, 800) * 0.72)));
-        const vx = (tx - ox) / flightTime;
-        const vy = (ty - oy - 0.5 * gravity * flightTime * flightTime) / flightTime;
-        return { vx, vy, gravity };
-      }
-
-      function throwFish(tx, ty) {
-        const { throwOriginX, throwOriginY, scale } = getCastleLayout();
-        // Clamp target to right of Juju so fish flies outward
-        const clampedX = Math.max(throwOriginX + 40, tx);
-        const clampedY = Math.max(H * 0.12, Math.min(H * 0.94, ty));
-        const { vx, vy, gravity } = computeLaunchVelocity(throwOriginX, throwOriginY, clampedX, clampedY);
-
-        fishList.push({
-          x: throwOriginX,
-          y: throwOriginY,
-          vx,
-          vy,
-          gravity,
-          scale: Math.max(0.65, scale * 0.95),
-          trail: [],
-          hit: false,
-          rot: Math.atan2(vy, vx)
-        });
-
-        throwAnim = 0.25;
-        throwCooldown = 0.19;
-        AudioFX.playThrow();
-      }
-
-      function spawnEnemy(type) {
-        const cfg = WAVES[wave - 1];
-        const isBulldog = type === 'bulldog';
-        const laneOffset = (Math.random() - 0.5) * (H * 0.08);
-        const baseY = H * 0.78 + laneOffset;
-        const speed = (isBulldog ? W * 0.042 : W * 0.072) * cfg.speedMult;
-
-        enemies.push({
-          type,
-          x: W + 80,
-          y: baseY,
-          vx: -speed,
-          hp: isBulldog ? 3 : 1,
-          maxHp: isBulldog ? 3 : 1,
-          radius: isBulldog ? Math.max(32, 46 * Math.min(W / 1280, H / 720)) : Math.max(24, 30 * Math.min(W / 1280, H / 720)),
-          animOffset: Math.random() * Math.PI * 2,
-          hitFlash: 0,
-          knockback: 0,
-          points: isBulldog ? 150 : 50
-        });
-      }
-
-      function spawnHitParticles(x, y, color, count = 10) {
-        for (let i = 0; i < count; i++) {
-          const angle = Math.random() * Math.PI * 2;
-          const spd = 80 + Math.random() * 190;
-          particles.push({
-            x,
-            y,
-            vx: Math.cos(angle) * spd,
-            vy: Math.sin(angle) * spd - 60,
-            life: 0.35 + Math.random() * 0.25,
-            maxLife: 0.6,
-            size: 3 + Math.random() * 5,
-            color: i % 2 === 0 ? color : '#fff275'
-          });
-        }
-      }
-
-      function spawnPopup(x, y, text, color = '#ffe033') {
-        popups.push({
-          x,
-          y,
-          text,
-          color,
-          life: 0.85,
-          maxLife: 0.85
-        });
-      }
-
-      // Drawing helpers
-      function drawBackground() {
-        // Sky gradient
-        const sky = ctx.createLinearGradient(0, 0, 0, H * 0.62);
-        sky.addColorStop(0, '#1265d8');
-        sky.addColorStop(0.55, '#47a7fa');
-        sky.addColorStop(1, '#a9e2ff');
-        ctx.fillStyle = sky;
-        ctx.fillRect(0, 0, W, H);
-
-        // Soft sun glow
-        const sunGrad = ctx.createRadialGradient(W * 0.56, H * 0.14, 10, W * 0.56, H * 0.14, W * 0.24);
-        sunGrad.addColorStop(0, 'rgba(255, 252, 220, 0.9)');
-        sunGrad.addColorStop(0.4, 'rgba(255, 244, 175, 0.25)');
-        sunGrad.addColorStop(1, 'rgba(255, 244, 175, 0)');
-        ctx.fillStyle = sunGrad;
-        ctx.fillRect(0, 0, W, H * 0.55);
-
-        // Moving clouds
-        clouds.forEach(c => {
-          const cx = ((c.x + time * c.v) % 1.25 - 0.12) * W;
-          const cy = c.y * H;
-          const s = c.s * Math.max(0.65, W / 1280);
-          ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
-          ctx.beginPath();
-          ctx.arc(cx, cy, 26 * s, 0, Math.PI * 2);
-          ctx.arc(cx + 26 * s, cy - 10 * s, 32 * s, 0, Math.PI * 2);
-          ctx.arc(cx + 58 * s, cy, 24 * s, 0, Math.PI * 2);
-          ctx.arc(cx + 28 * s, cy + 10 * s, 26 * s, 0, Math.PI * 2);
-          ctx.fill();
-        });
-
-        // Sparkling Mediterranean Sea
-        const seaTop = H * 0.36;
-        const seaBottom = H * 0.62;
-        const seaGrad = ctx.createLinearGradient(0, seaTop, 0, seaBottom);
-        seaGrad.addColorStop(0, '#0a73d9');
-        seaGrad.addColorStop(0.5, '#1994ed');
-        seaGrad.addColorStop(1, '#3ac0f2');
-        ctx.fillStyle = seaGrad;
-        ctx.fillRect(0, seaTop, W, seaBottom - seaTop);
-
-        // Sea sparkles
-        ctx.fillStyle = 'rgba(255,255,255,0.45)';
-        for (let i = 0; i < 16; i++) {
-          const sx = (W * 0.35 + ((i * 73 + time * 18) % (W * 0.45)));
-          const sy = seaTop + 14 + (i % 5) * 18;
-          ctx.fillRect(sx, sy, 18 + (i % 3) * 8, 2.5);
-        }
-
-        // Sailboats
-        drawSailboat(W * 0.52 + Math.sin(time * 0.4) * 8, seaTop + (seaBottom - seaTop) * 0.35, 0.8);
-        drawSailboat(W * 0.61 + Math.cos(time * 0.35) * 10, seaTop + (seaBottom - seaTop) * 0.68, 1.05);
-
-        // Distant left castle hill
-        ctx.fillStyle = '#539448';
-        ctx.beginPath();
-        ctx.moveTo(W * 0.12, seaBottom);
-        ctx.quadraticCurveTo(W * 0.3, H * 0.16, W * 0.46, seaBottom);
-        ctx.closePath();
-        ctx.fill();
-        drawDistantCastle(W * 0.27, H * 0.21, Math.min(W / 1280, H / 720) * 0.9);
-
-        // Right coastal cliff & village + lighthouse
-        ctx.fillStyle = '#6b9d50';
-        ctx.beginPath();
-        ctx.moveTo(W * 0.58, seaBottom + 20);
-        ctx.quadraticCurveTo(W * 0.72, H * 0.24, W, H * 0.28);
-        ctx.lineTo(W, seaBottom + 30);
-        ctx.closePath();
-        ctx.fill();
-
-        // Coastal village houses
-        const houses = [
-          { x: 0.68, y: 0.36, w: 22, h: 16 },
-          { x: 0.72, y: 0.34, w: 26, h: 20 },
-          { x: 0.76, y: 0.38, w: 20, h: 16 },
-          { x: 0.80, y: 0.35, w: 28, h: 20 },
-          { x: 0.84, y: 0.40, w: 24, h: 18 },
-          { x: 0.89, y: 0.36, w: 26, h: 20 },
-          { x: 0.93, y: 0.41, w: 24, h: 18 }
+    <!-- Lógica e Dados Centralizados -->
+    <script>
+        /**
+         * =========================================================================
+         * CONFIGURAÇÃO DOS JOGOS
+         * -------------------------------------------------------------------------
+         * Para adicionar, editar ou remover jogos do portal, basta alterar o array
+         * `games` abaixo.
+         * 
+         * Campos:
+         * - id: identificador único
+         * - title: nome do jogo
+         * - description: resumo curto (2 a 3 linhas)
+         * - path: caminho relativo da subpasta no GitHub Pages (ex: ./jogos/nome/index.html)
+         * - tags: array de categorias/tecnologias (ex: ["Arcade", "Canvas"])
+         * - image: SVG inline (funciona 100% offline) OU URL/caminho de imagem (ex: ./jogos/nome/capa.png)
+         * =========================================================================
+         */
+        const games = [
+            {
+                id: "muralha-juju",
+                title: "Cat Degense",
+                description: "Ajude a Julieta a defender o castelo de um ataque de cães robóticos usando... peixes.",
+                path: "./JogoTowerDefenseJuju/index.html",
+                tags: ["Ação", "Defesa", "Peixes"],
+                image: `<img src="./imagens/Cat Defense.png">`
+            },
+            {
+                id: "blackjack-espeto",
+                title: "Black Jack do Espeto",
+                description: "Derrote o maior espertalhão do reino em um jogo de 21... ou perca todo o seu dinheiro",
+                path: "./JogoBlackJackEspeto/index.html",
+                tags: ["Estratégia", "Cartas", "Apostas"],
+                image: `<img src="./imagens/Black Jack.jpeg">`
+            },
         ];
-        houses.forEach(h => {
-          const hx = W * h.x;
-          const hy = H * h.y;
-          ctx.fillStyle = '#fff5e6';
-          ctx.fillRect(hx, hy, h.w, h.h);
-          ctx.fillStyle = '#d14c34';
-          ctx.beginPath();
-          ctx.moveTo(hx - 3, hy);
-          ctx.lineTo(hx + h.w / 2, hy - 10);
-          ctx.lineTo(hx + h.w + 3, hy);
-          ctx.closePath();
-          ctx.fill();
-        });
 
-        // Red-and-white striped Lighthouse
-        drawLighthouse(W * 0.70, H * 0.25, Math.min(W / 1280, H / 720) * 1.1);
+        // Elementos do DOM
+        const gamesGrid = document.getElementById("gamesGrid");
 
-        // Foreground rolling green hills
-        const meadowGrad = ctx.createLinearGradient(0, H * 0.5, 0, H);
-        meadowGrad.addColorStop(0, '#80c637');
-        meadowGrad.addColorStop(0.5, '#59a628');
-        meadowGrad.addColorStop(1, '#3b7f18');
-        ctx.fillStyle = meadowGrad;
-        ctx.beginPath();
-        ctx.moveTo(0, H * 0.54);
-        ctx.quadraticCurveTo(W * 0.35, H * 0.46, W * 0.65, H * 0.58);
-        ctx.quadraticCurveTo(W * 0.86, H * 0.66, W, H * 0.52);
-        ctx.lineTo(W, H);
-        ctx.lineTo(0, H);
-        ctx.closePath();
-        ctx.fill();
-
-        // Dirt path leading to Juju's castle tower
-        const pathGrad = ctx.createLinearGradient(0, H * 0.68, 0, H);
-        pathGrad.addColorStop(0, '#e3ad68');
-        pathGrad.addColorStop(0.5, '#c9883e');
-        pathGrad.addColorStop(1, '#a66524');
-        ctx.fillStyle = pathGrad;
-        ctx.beginPath();
-        ctx.moveTo(W * 0.14, H * 0.74);
-        ctx.quadraticCurveTo(W * 0.48, H * 0.8, W, H * 0.68);
-        ctx.lineTo(W, H * 0.94);
-        ctx.quadraticCurveTo(W * 0.48, H * 1.0, W * 0.14, H * 0.94);
-        ctx.closePath();
-        ctx.fill();
-
-        // Wooden fence along the path
-        ctx.strokeStyle = '#75411c';
-        ctx.fillStyle = '#995826';
-        ctx.lineWidth = 2;
-        for (let fx = W * 0.28; fx < W * 0.62; fx += 44) {
-          const fy = H * 0.715 + Math.sin(fx * 0.01) * 4;
-          ctx.fillRect(fx, fy - 18, 8, 28);
-          ctx.strokeRect(fx, fy - 18, 8, 28);
-        }
-        ctx.fillRect(W * 0.28, H * 0.70, W * 0.34, 6);
-        ctx.fillRect(W * 0.28, H * 0.716, W * 0.34, 6);
-
-        // Background watchtower with gray cat & catapult
-        drawWatchtower(W * 0.25, H * 0.56, Math.min(W / 1280, H / 720) * 0.88);
-      }
-
-      function drawSailboat(x, y, s) {
-        ctx.save();
-        ctx.translate(x, y);
-        ctx.scale(s, s);
-        ctx.fillStyle = '#ffffff';
-        ctx.beginPath();
-        ctx.moveTo(0, 0);
-        ctx.lineTo(0, -24);
-        ctx.lineTo(14, -4);
-        ctx.closePath();
-        ctx.fill();
-        ctx.fillStyle = '#f2f7ff';
-        ctx.beginPath();
-        ctx.moveTo(-2, -2);
-        ctx.lineTo(-2, -18);
-        ctx.lineTo(-12, -3);
-        ctx.closePath();
-        ctx.fill();
-        ctx.fillStyle = '#7c4521';
-        ctx.beginPath();
-        ctx.moveTo(-12, 0);
-        ctx.lineTo(15, 0);
-        ctx.lineTo(10, 6);
-        ctx.lineTo(-8, 6);
-        ctx.closePath();
-        ctx.fill();
-        ctx.restore();
-      }
-
-      function drawDistantCastle(x, y, s) {
-        ctx.save();
-        ctx.translate(x, y);
-        ctx.scale(s, s);
-        ctx.fillStyle = '#a49e96';
-        ctx.fillRect(0, 0, 120, 75);
-        ctx.fillRect(-16, -24, 34, 99);
-        ctx.fillRect(92, -18, 36, 93);
-        ctx.fillRect(36, -34, 44, 109);
-        // Battlements
-        ctx.fillStyle = '#bdb6ad';
-        for (let i = -16; i < 18; i += 10) ctx.fillRect(i, -30, 6, 8);
-        for (let i = 36; i < 80; i += 11) ctx.fillRect(i, -40, 7, 8);
-        for (let i = 92; i < 128; i += 10) ctx.fillRect(i, -24, 6, 8);
-        ctx.restore();
-      }
-
-      function drawLighthouse(x, y, s) {
-        ctx.save();
-        ctx.translate(x, y);
-        ctx.scale(s, s);
-        ctx.fillStyle = '#fff5f0';
-        ctx.beginPath();
-        ctx.moveTo(-16, 80);
-        ctx.lineTo(-10, 0);
-        ctx.lineTo(10, 0);
-        ctx.lineTo(16, 80);
-        ctx.closePath();
-        ctx.fill();
-        ctx.fillStyle = '#d93226';
-        ctx.fillRect(-12, 16, 24, 14);
-        ctx.fillRect(-14, 46, 28, 16);
-        ctx.fillStyle = '#ffdf5e';
-        ctx.fillRect(-8, -12, 16, 12);
-        ctx.fillStyle = '#c42b21';
-        ctx.beginPath();
-        ctx.moveTo(-12, -12);
-        ctx.lineTo(0, -24);
-        ctx.lineTo(12, -12);
-        ctx.closePath();
-        ctx.fill();
-        ctx.restore();
-      }
-
-      function drawWatchtower(x, y, s) {
-        ctx.save();
-        ctx.translate(x, y);
-        ctx.scale(s, s);
-        // Tower body
-        const grad = ctx.createLinearGradient(-44, 0, 44, 0);
-        grad.addColorStop(0, '#c7ab88');
-        grad.addColorStop(0.5, '#e2ccb0');
-        grad.addColorStop(1, '#a98d6c');
-        ctx.fillStyle = grad;
-        ctx.fillRect(-40, 0, 80, 180);
-        ctx.strokeStyle = '#6f5538';
-        ctx.lineWidth = 2;
-        ctx.strokeRect(-40, 0, 80, 180);
-        // Top crenellations
-        ctx.fillStyle = '#e8d5bb';
-        for (let i = -46; i <= 30; i += 24) {
-          ctx.fillRect(i, -16, 18, 22);
-          ctx.strokeRect(i, -16, 18, 22);
-        }
-        // Decorative gray cat
-        ctx.fillStyle = '#8b929a';
-        ctx.beginPath();
-        ctx.arc(-18, -28, 14, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.beginPath();
-        ctx.moveTo(-29, -37); ctx.lineTo(-27, -48); ctx.lineTo(-19, -40); ctx.fill();
-        ctx.beginPath();
-        ctx.moveTo(-7, -37); ctx.lineTo(-9, -48); ctx.lineTo(-17, -40); ctx.fill();
-        ctx.fillStyle = '#222';
-        ctx.beginPath(); ctx.arc(-22, -30, 2, 0, Math.PI * 2); ctx.arc(-14, -30, 2, 0, Math.PI * 2); ctx.fill();
-
-        // Mini catapult arm
-        const catAngle = -0.35 + Math.sin(time * 2.2) * 0.08;
-        ctx.save();
-        ctx.translate(10, -16);
-        ctx.fillStyle = '#73421e';
-        ctx.fillRect(-14, -4, 30, 8);
-        ctx.rotate(catAngle);
-        ctx.fillStyle = '#9c5a2b';
-        ctx.fillRect(-20, -24, 6, 26);
-        ctx.restore();
-
-        ctx.restore();
-      }
-
-      function drawPlayerTower() {
-        const { towerX, towerTopY, scale } = getCastleLayout();
-        ctx.save();
-        ctx.translate(towerX, towerTopY);
-        ctx.scale(scale, scale);
-
-        // Tower cylinder
-        const grad = ctx.createLinearGradient(-110, 0, 110, 0);
-        grad.addColorStop(0, '#a68762');
-        grad.addColorStop(0.45, '#e6cfa8');
-        grad.addColorStop(0.85, '#c7a47b');
-        grad.addColorStop(1, '#8c6e4b');
-        ctx.fillStyle = grad;
-        ctx.fillRect(-115, 0, 225, 420);
-
-        // Stone brick lines
-        ctx.strokeStyle = 'rgba(102, 74, 43, 0.45)';
-        ctx.lineWidth = 3;
-        for (let row = 0; row < 10; row++) {
-          const ry = row * 38;
-          ctx.beginPath();
-          ctx.moveTo(-115, ry);
-          ctx.lineTo(110, ry);
-          ctx.stroke();
-          for (let col = 0; col < 5; col++) {
-            const rx = -100 + col * 52 + (row % 2 === 0 ? 0 : 24);
-            ctx.beginPath();
-            ctx.moveTo(rx, ry);
-            ctx.lineTo(rx, ry + 38);
-            ctx.stroke();
-          }
-        }
-
-        // Top crenellations
-        ctx.fillStyle = '#ebd5b3';
-        ctx.strokeStyle = '#6f5232';
-        ctx.lineWidth = 3;
-        for (let bx = -124; bx <= 78; bx += 50) {
-          ctx.fillRect(bx, -26, 38, 36);
-          ctx.strokeRect(bx, -26, 38, 36);
-        }
-
-        // Red hanging banner with golden paw print
-        const sway = Math.sin(time * 2.5) * 4;
-        ctx.save();
-        ctx.translate(16, 48);
-        ctx.fillStyle = '#c41c1c';
-        ctx.strokeStyle = '#5a0909';
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.moveTo(-36, 0);
-        ctx.lineTo(36, 0);
-        ctx.lineTo(36 + sway * 0.6, 118);
-        ctx.lineTo(sway, 146);
-        ctx.lineTo(-36 + sway * 0.6, 118);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-
-        // Gold trim
-        ctx.strokeStyle = '#ffda38';
-        ctx.lineWidth = 4;
-        ctx.beginPath();
-        ctx.moveTo(-30, 8);
-        ctx.lineTo(30, 8);
-        ctx.lineTo(30 + sway * 0.5, 112);
-        ctx.lineTo(sway, 136);
-        ctx.lineTo(-30 + sway * 0.5, 112);
-        ctx.closePath();
-        ctx.stroke();
-
-        // Gold paw print on banner
-        ctx.fillStyle = '#ffda38';
-        ctx.beginPath(); ctx.ellipse(sway * 0.35, 76, 16, 13, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.beginPath(); ctx.arc(-16 + sway * 0.35, 56, 6, 0, Math.PI * 2); ctx.fill();
-        ctx.beginPath(); ctx.arc(-5 + sway * 0.35, 48, 6.5, 0, Math.PI * 2); ctx.fill();
-        ctx.beginPath(); ctx.arc(8 + sway * 0.35, 48, 6.5, 0, Math.PI * 2); ctx.fill();
-        ctx.beginPath(); ctx.arc(18 + sway * 0.35, 56, 6, 0, Math.PI * 2); ctx.fill();
-        ctx.restore();
-
-        // Bush leaves bottom left
-        ctx.fillStyle = '#3b8c1f';
-        ctx.beginPath(); ctx.arc(-115, 220, 40, 0, Math.PI * 2); ctx.arc(-78, 250, 32, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#6ec22d';
-        ctx.beginPath(); ctx.arc(-108, 212, 26, 0, Math.PI * 2); ctx.arc(-72, 240, 20, 0, Math.PI * 2); ctx.fill();
-
-        ctx.restore();
-      }
-
-      function drawJuju() {
-        const { jujuX, jujuY, scale } = getCastleLayout();
-        const bounce = Math.sin(time * 4) * 3;
-        const capeWave = Math.sin(time * 7) * 8;
-        const isVictory = mode === 'victory' || mode === 'gameover';
-        const isStart = mode === 'start';
-
-        ctx.save();
-        ctx.translate(jujuX, jujuY + bounce * scale);
-        ctx.scale(scale * 1.15, scale * 1.15);
-
-        // Striped orange/black tail
-        ctx.save();
-        ctx.translate(-34, -8);
-        ctx.rotate(-0.6 + Math.sin(time * 5) * 0.12);
-        ctx.lineCap = 'round';
-        ctx.lineWidth = 18;
-        ctx.strokeStyle = '#e8771e';
-        ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(-24, -18, -18, -44); ctx.stroke();
-        ctx.lineWidth = 18;
-        ctx.strokeStyle = '#38363a';
-        ctx.setLineDash([8, 10]);
-        ctx.beginPath(); ctx.moveTo(-8, -10); ctx.quadraticCurveTo(-24, -22, -18, -40); ctx.stroke();
-        ctx.setLineDash([]);
-        ctx.restore();
-
-        // Flowing red superhero cape
-        ctx.fillStyle = '#e01f1f';
-        ctx.strokeStyle = '#690c0c';
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.moveTo(-10, -34);
-        ctx.quadraticCurveTo(-68, -42 + capeWave, -94, -10 + capeWave);
-        ctx.quadraticCurveTo(-64, 16 + capeWave * 0.6, -24, 6);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-
-        // Body
-        ctx.fillStyle = '#fff8ee';
-        ctx.strokeStyle = '#4a2614';
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.ellipse(0, -10, 32, 34, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-
-        // Orange & dark patches on body
-        ctx.fillStyle = '#e9781f';
-        ctx.beginPath(); ctx.ellipse(-18, -8, 13, 18, 0.4, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#3d3b3f';
-        ctx.beginPath(); ctx.ellipse(-12, 8, 10, 12, -0.3, 0, Math.PI * 2); ctx.fill();
-
-        // Raised arm (holding fish on start, throwing during gameplay, cheering on end)
-        ctx.save();
-        ctx.translate(22, -26);
-        const armAngle = isStart
-          ? -1.1
-          : isVictory
-          ? -1.25 + Math.sin(time * 6) * 0.15
-          : throwAnim > 0
-          ? -0.2
-          : -0.65;
-        ctx.rotate(armAngle);
-        ctx.fillStyle = '#fff8ee';
-        ctx.strokeStyle = '#4a2614';
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.roundRect(-8, -8, 36, 17, 9);
-        ctx.fill();
-        ctx.stroke();
-        // Hold fish up on start screen
-        if (isStart) {
-          drawFishSprite(32, -2, 0.95, -0.5);
-        }
-        ctx.restore();
-
-        // Red collar + gold paw medallion
-        ctx.fillStyle = '#d92121';
-        ctx.beginPath();
-        ctx.ellipse(4, -36, 26, 8, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-        ctx.fillStyle = '#ffd633';
-        ctx.strokeStyle = '#855200';
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.arc(16, -26, 11, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-
-        // Head
-        ctx.fillStyle = '#fff8ee';
-        ctx.strokeStyle = '#4a2614';
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.ellipse(4, -64, 34, 30, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-
-        // Left ear (orange)
-        ctx.fillStyle = '#e9781f';
-        ctx.beginPath(); ctx.moveTo(-24, -76); ctx.lineTo(-30, -108); ctx.lineTo(-4, -90); ctx.closePath(); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#ffaba3';
-        ctx.beginPath(); ctx.moveTo(-22, -82); ctx.lineTo(-26, -100); ctx.lineTo(-10, -89); ctx.closePath(); ctx.fill();
-
-        // Right ear (dark gray)
-        ctx.fillStyle = '#464549';
-        ctx.beginPath(); ctx.moveTo(30, -76); ctx.lineTo(36, -108); ctx.lineTo(10, -90); ctx.closePath(); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#ffaba3';
-        ctx.beginPath(); ctx.moveTo(28, -82); ctx.lineTo(32, -100); ctx.lineTo(16, -89); ctx.closePath(); ctx.fill();
-
-        // Face patches
-        ctx.fillStyle = '#e9781f';
-        ctx.beginPath(); ctx.arc(-14, -72, 16, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#464549';
-        ctx.beginPath(); ctx.arc(24, -70, 14, 0, Math.PI * 2); ctx.fill();
-
-        // Happy expressive eyes
-        ctx.strokeStyle = '#2d1912';
-        ctx.lineWidth = 4;
-        ctx.lineCap = 'round';
-        ctx.beginPath(); ctx.moveTo(-14, -64); ctx.quadraticCurveTo(-6, -72, 2, -64); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(12, -64); ctx.quadraticCurveTo(20, -72, 28, -64); ctx.stroke();
-
-        // Cute nose & joyful shouting mouth
-        ctx.fillStyle = '#e85b6a';
-        ctx.beginPath(); ctx.moveTo(4, -58); ctx.lineTo(11, -58); ctx.lineTo(7.5, -53); ctx.closePath(); ctx.fill();
-        ctx.fillStyle = '#9c2235';
-        ctx.strokeStyle = '#4a2614';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(-2, -50);
-        ctx.quadraticCurveTo(8, -32, 18, -50);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-        ctx.fillStyle = '#ff7486';
-        ctx.beginPath(); ctx.ellipse(8, -44, 6, 4, 0, 0, Math.PI * 2); ctx.fill();
-
-        // Whiskers
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.moveTo(-18, -58); ctx.lineTo(-36, -62); ctx.moveTo(-18, -52); ctx.lineTo(-38, -50); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(28, -58); ctx.lineTo(46, -62); ctx.moveTo(28, -52); ctx.lineTo(48, -50); ctx.stroke();
-
-        ctx.restore();
-      }
-
-      function drawFishSprite(x, y, s, rot) {
-        ctx.save();
-        ctx.translate(x, y);
-        ctx.rotate(rot);
-        ctx.scale(s, s);
-
-        // Tail fin
-        ctx.fillStyle = '#2d68a8';
-        ctx.strokeStyle = '#122f52';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(-18, 0);
-        ctx.lineTo(-34, -12);
-        ctx.lineTo(-28, 0);
-        ctx.lineTo(-34, 12);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-
-        // Fish body
-        const grad = ctx.createLinearGradient(0, -14, 0, 14);
-        grad.addColorStop(0, '#1f5ea8');
-        grad.addColorStop(0.45, '#7cc0f5');
-        grad.addColorStop(0.75, '#e8f5ff');
-        grad.addColorStop(1, '#9cc4e8');
-        ctx.fillStyle = grad;
-        ctx.beginPath();
-        ctx.ellipse(0, 0, 22, 11, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-
-        // Shine
-        ctx.fillStyle = 'rgba(255,255,255,0.65)';
-        ctx.beginPath(); ctx.ellipse(-2, -4, 10, 3, 0, 0, Math.PI * 2); ctx.fill();
-
-        // Eye
-        ctx.fillStyle = '#ffffff';
-        ctx.beginPath(); ctx.arc(12, -2, 3.8, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#0e1d30';
-        ctx.beginPath(); ctx.arc(13, -2, 2, 0, Math.PI * 2); ctx.fill();
-
-        // Open mouth
-        ctx.fillStyle = '#d94857';
-        ctx.beginPath(); ctx.arc(20, 2, 3.2, 0, Math.PI); ctx.fill();
-
-        ctx.restore();
-      }
-
-      function drawRoboDog(e) {
-        const isBulldog = e.type === 'bulldog';
-        const s = (e.radius / (isBulldog ? 46 : 30)) * (isBulldog ? 1.15 : 0.9);
-        const legSwing = Math.sin(time * (isBulldog ? 8 : 13) + e.animOffset) * 10;
-
-        ctx.save();
-        ctx.translate(e.x, e.y);
-        ctx.scale(s, s);
-
-        // Ground shadow
-        ctx.fillStyle = 'rgba(0,0,0,0.28)';
-        ctx.beginPath(); ctx.ellipse(0, 26, isBulldog ? 42 : 28, 9, 0, 0, Math.PI * 2); ctx.fill();
-
-        // Metallic legs
-        ctx.strokeStyle = '#252930';
-        ctx.lineWidth = 3;
-        ctx.fillStyle = e.hitFlash > 0 ? '#ffffff' : '#7f8996';
-        // Back legs
-        ctx.beginPath(); ctx.roundRect(-24 + legSwing * 0.4, 8, 12, 22, 5); ctx.fill(); ctx.stroke();
-        ctx.beginPath(); ctx.roundRect(10 - legSwing * 0.4, 8, 12, 22, 5); ctx.fill(); ctx.stroke();
-
-        // Body
-        const bodyGrad = ctx.createLinearGradient(0, -24, 0, 20);
-        bodyGrad.addColorStop(0, e.hitFlash > 0 ? '#ffffff' : '#b8c3cf');
-        bodyGrad.addColorStop(1, e.hitFlash > 0 ? '#ffe6e6' : '#58626f');
-        ctx.fillStyle = bodyGrad;
-        ctx.beginPath();
-        ctx.ellipse(0, -2, isBulldog ? 38 : 26, isBulldog ? 24 : 16, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-
-        // Red collar
-        ctx.fillStyle = '#d92626';
-        ctx.fillRect(isBulldog ? -26 : -20, -16, 12, isBulldog ? 26 : 18);
-        ctx.strokeRect(isBulldog ? -26 : -20, -16, 12, isBulldog ? 26 : 18);
-
-        // Head
-        ctx.fillStyle = bodyGrad;
-        ctx.beginPath();
-        ctx.ellipse(isBulldog ? -30 : -24, -14, isBulldog ? 22 : 16, isBulldog ? 20 : 14, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-
-        // Glowing red eyes
-        ctx.fillStyle = '#ff2a2a';
-        ctx.shadowColor = '#ff2a2a';
-        ctx.shadowBlur = 10;
-        ctx.beginPath(); ctx.arc(isBulldog ? -38 : -30, -18, isBulldog ? 5.2 : 4, 0, Math.PI * 2); ctx.fill();
-        ctx.shadowBlur = 0;
-
-        // Open metallic jaw & teeth
-        ctx.fillStyle = '#22262b';
-        ctx.beginPath(); ctx.roundRect(isBulldog ? -48 : -38, -8, isBulldog ? 18 : 13, 10, 3); ctx.fill();
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(isBulldog ? -46 : -36, -8, 4, 4);
-        ctx.fillRect(isBulldog ? -40 : -31, -8, 4, 4);
-
-        // Tail
-        ctx.strokeStyle = '#383e47';
-        ctx.lineWidth = 5;
-        ctx.beginPath();
-        ctx.moveTo(isBulldog ? 32 : 22, -6);
-        ctx.lineTo(isBulldog ? 46 : 34, -18 + Math.sin(time * 12 + e.animOffset) * 4);
-        ctx.stroke();
-
-        // Front legs
-        ctx.fillStyle = e.hitFlash > 0 ? '#ffffff' : '#96a1ae';
-        ctx.lineWidth = 3;
-        ctx.strokeStyle = '#252930';
-        ctx.beginPath(); ctx.roundRect(-16 - legSwing * 0.5, 10, 12, 22, 5); ctx.fill(); ctx.stroke();
-        ctx.beginPath(); ctx.roundRect(14 + legSwing * 0.5, 10, 12, 22, 5); ctx.fill(); ctx.stroke();
-
-        // HP bar for bulldog bosses
-        if (isBulldog && e.hp < e.maxHp) {
-          const bw = 54;
-          ctx.fillStyle = 'rgba(0,0,0,0.6)';
-          ctx.fillRect(-bw / 2, -48, bw, 8);
-          ctx.fillStyle = '#ff3b47';
-          ctx.fillRect(-bw / 2 + 1, -47, (bw - 2) * (e.hp / e.maxHp), 6);
-        }
-
-        ctx.restore();
-      }
-
-      function drawAimPreview() {
-        if (mode !== 'playing') return;
-        const { throwOriginX, throwOriginY } = getCastleLayout();
-        if (pointerX <= throwOriginX + 20) return;
-
-        const { vx, vy, gravity } = computeLaunchVelocity(throwOriginX, throwOriginY, pointerX, pointerY);
-        ctx.save();
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
-        for (let i = 1; i <= 7; i++) {
-          const t = i * 0.065;
-          const px = throwOriginX + vx * t;
-          const py = throwOriginY + vy * t + 0.5 * gravity * t * t;
-          ctx.beginPath();
-          ctx.arc(px, py, Math.max(2.5, 6 - i * 0.5), 0, Math.PI * 2);
-          ctx.fill();
-        }
-        ctx.restore();
-      }
-
-      // Main Loop
-      let lastTime = performance.now();
-      function loop(now) {
-        const dt = Math.min(0.05, (now - lastTime) / 1000);
-        lastTime = now;
-
-        if (mode !== 'paused') {
-          time += dt;
-          update(dt);
-        }
-        render();
-        requestAnimationFrame(loop);
-      }
-
-      function update(dt) {
-        if (shakeTimer > 0) shakeTimer = Math.max(0, shakeTimer - dt);
-        if (throwAnim > 0) throwAnim = Math.max(0, throwAnim - dt);
-        if (throwCooldown > 0) throwCooldown = Math.max(0, throwCooldown - dt);
-
-        if (bannerTimer > 0) {
-          bannerTimer -= dt;
-          if (bannerTimer <= 0) waveBanner.classList.remove('show');
-        }
-
-        if (mode !== 'playing') return;
-
-        // Rapid fire when holding mouse/touch
-        if (pointerDown && throwCooldown <= 0) {
-          throwFish(pointerX, pointerY);
-        }
-
-        // Spawn enemies
-        if (waveQueue.length > 0) {
-          spawnTimer -= dt;
-          if (spawnTimer <= 0) {
-            spawnEnemy(waveQueue.shift());
-            spawnTimer = WAVES[wave - 1].interval;
-          }
-        } else if (enemies.length === 0) {
-          waveTransitionTimer += dt;
-          if (waveTransitionTimer >= 1.2) {
-            waveTransitionTimer = 0;
-            if (wave < MAX_WAVES) {
-              wave++;
-              updateHUD();
-              buildWave(wave);
-            } else {
-              endGame(true);
+        // Renderiza o conteúdo visual da imagem (SVG inline ou tag <img>)
+        function renderMedia(image) {
+            if (image.trim().startsWith("<svg")) {
+                return image;
             }
-          }
+            return `${image}`;
         }
 
-        // Update fish projectiles
-        for (let i = fishList.length - 1; i >= 0; i--) {
-          const f = fishList[i];
-          f.trail.push({ x: f.x, y: f.y });
-          if (f.trail.length > 8) f.trail.shift();
+        // Renderiza todos os cards de jogos
+        function renderGames() {
+            gamesGrid.innerHTML = games.map(game => `
+                <article class="game-card flex flex-col bg-surface border border-border rounded-xl overflow-hidden group">
+                    <!-- Imagem 16:9 com efeito de zoom -->
+                    <a href="${game.path}" target="_self" class="block aspect-video w-full overflow-hidden bg-bg border-b border-border/70 relative">
+                        <div class="card-img w-full h-full">
+                            ${renderMedia(game.image)}
+                        </div>
+                    </a>
 
-          f.vy += f.gravity * dt;
-          f.x += f.vx * dt;
-          f.y += f.vy * dt;
-          f.rot = Math.atan2(f.vy, f.vx);
+                    <!-- Corpo do Card -->
+                    <div class="flex-1 flex flex-col p-5">
+                        <!-- Tags -->
+                        <div class="flex flex-wrap gap-1.5 mb-3">
+                            ${game.tags.map(tag => `
+                                <span class="px-2 py-0.5 text-[10px] font-mono uppercase tracking-wider rounded bg-bg border border-border text-muted">
+                                    ${tag}
+                                </span>
+                            `).join("")}
+                        </div>
 
-          // Check collision with enemies
-          for (let j = enemies.length - 1; j >= 0; j--) {
-            const e = enemies[j];
-            const dist = Math.hypot(f.x - e.x, f.y - (e.y - 6));
-            if (dist < e.radius + 18) {
-              f.hit = true;
-              e.hp -= 1;
-              e.hitFlash = 0.14;
-              e.knockback = 24;
-              spawnHitParticles(f.x, f.y, '#64d2ff', 10);
-              if (e.hp <= 0) {
-                score += e.points;
-                updateHUD();
-                spawnPopup(e.x, e.y - 26, `+${e.points}`, e.type === 'bulldog' ? '#ffde2e' : '#ffe866');
-                spawnHitParticles(e.x, e.y, '#ff6d3a', 14);
-                enemies.splice(j, 1);
-                AudioFX.playDefeat();
-              } else {
-                AudioFX.playHit();
-              }
-              break;
-            }
-          }
+                        <!-- Título -->
+                        <h2 class="text-lg font-semibold text-white tracking-tight group-hover:text-accent transition-colors">
+                            ${game.title}
+                        </h2>
 
-          if (f.hit || f.x > W + 80 || f.y > H + 80) {
-            fishList.splice(i, 1);
-          }
+                        <!-- Descrição curta -->
+                        <p class="text-sm text-muted leading-relaxed mt-2 mb-6 line-clamp-3 flex-1">
+                            ${game.description}
+                        </p>
+
+                        <!-- Rodapé do Card: Botão Jogar + Caminho -->
+                        <div class="pt-4 border-t border-border/60 flex items-center justify-between gap-3">
+                            <span class="font-mono text-[10px] text-muted/80 truncate" title="${game.path}">
+                                ${game.path}
+                            </span>
+                            <a 
+                                href="${game.path}" 
+                                target="_self"
+                                class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-accent hover:bg-accentHover text-bg font-semibold text-xs tracking-wide transition shrink-0 shadow-[0_0_16px_rgba(0,210,255,0.2)] hover:shadow-[0_0_20px_rgba(0,210,255,0.4)]"
+                            >
+                                <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24">
+                                    <path d="M8 5v14l11-7z"/>
+                                </svg>
+                                Jogar
+                            </a>
+                        </div>
+                    </div>
+                </article>
+            `).join("");
         }
 
-        // Update enemies
-        const towerHitX = getCastleLayout().towerX + 60 * getCastleLayout().scale;
-        for (let i = enemies.length - 1; i >= 0; i--) {
-          const e = enemies[i];
-          if (e.hitFlash > 0) e.hitFlash -= dt;
-          if (e.knockback > 0) {
-            e.x += e.knockback * dt * 6;
-            e.knockback = Math.max(0, e.knockback - dt * 60);
-          } else {
-            e.x += e.vx * dt;
-          }
-
-          if (e.x <= towerHitX) {
-            enemies.splice(i, 1);
-            lives -= 1;
-            shakeTimer = 0.35;
-            spawnHitParticles(towerHitX, e.y, '#ff3b47', 16);
-            AudioFX.playDamage();
-            updateHUD();
-            if (lives <= 0) {
-              endGame(false);
-              return;
-            }
-          }
-        }
-
-        // Update particles
-        for (let i = particles.length - 1; i >= 0; i--) {
-          const p = particles[i];
-          p.vy += 380 * dt;
-          p.x += p.vx * dt;
-          p.y += p.vy * dt;
-          p.life -= dt;
-          if (p.life <= 0) particles.splice(i, 1);
-        }
-
-        // Update comic starburst popups
-        for (let i = popups.length - 1; i >= 0; i--) {
-          const p = popups[i];
-          p.y -= 55 * dt;
-          p.life -= dt;
-          if (p.life <= 0) popups.splice(i, 1);
-        }
-      }
-
-      function render() {
-        ctx.save();
-        if (shakeTimer > 0) {
-          const mag = shakeTimer * 22;
-          ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
-        }
-
-        drawBackground();
-        drawPlayerTower();
-        drawJuju();
-
-        if (mode === 'playing') {
-          drawAimPreview();
-
-          // Enemies
-          enemies.sort((a, b) => a.y - b.y);
-          enemies.forEach(drawRoboDog);
-
-          // Fish trails & projectiles
-          fishList.forEach(f => {
-            if (f.trail.length > 1) {
-              ctx.save();
-              ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
-              ctx.lineWidth = 5 * f.scale;
-              ctx.lineCap = 'round';
-              ctx.beginPath();
-              ctx.moveTo(f.trail[0].x, f.trail[0].y);
-              for (let i = 1; i < f.trail.length; i++) {
-                ctx.lineTo(f.trail[i].x, f.trail[i].y);
-              }
-              ctx.stroke();
-              ctx.restore();
-            }
-            drawFishSprite(f.x, f.y, f.scale, f.rot);
-          });
-
-          // Particles
-          particles.forEach(p => {
-            ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
-            ctx.fillStyle = p.color;
-            ctx.beginPath();
-            ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-            ctx.fill();
-          });
-          ctx.globalAlpha = 1;
-
-          // Starburst "+50" Popups
-          popups.forEach(p => {
-            const alpha = Math.max(0, p.life / p.maxLife);
-            ctx.save();
-            ctx.globalAlpha = alpha;
-            ctx.translate(p.x, p.y);
-            ctx.fillStyle = '#fff59d';
-            ctx.strokeStyle = '#d9381e';
-            ctx.lineWidth = 3;
-            ctx.beginPath();
-            for (let i = 0; i < 12; i++) {
-              const r = i % 2 === 0 ? 30 : 18;
-              const a = (i / 12) * Math.PI * 2;
-              if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r * 0.72);
-              else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r * 0.72);
-            }
-            ctx.closePath();
-            ctx.fill();
-            ctx.stroke();
-            ctx.font = '700 22px Fredoka, sans-serif';
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillStyle = '#b71c1c';
-            ctx.fillText(p.text, 0, 1);
-            ctx.restore();
-          });
-        }
-
-        ctx.restore();
-      }
-
-      function endGame(victory) {
-        mode = victory ? 'victory' : 'gameover';
-        hud.classList.add('hidden');
-        endScreen.classList.remove('hidden');
-        endScreen.classList.add('active');
-        endTitle.textContent = victory ? 'Vitória!' : 'Fim de Jogo!';
-        finalScore.textContent = score.toLocaleString('pt-BR');
-        finalWave.textContent = `${wave} / ${MAX_WAVES}`;
-        AudioFX.playWave();
-      }
-
-      function startGame() {
-        AudioFX.init();
-        startScreen.classList.remove('active');
-        startScreen.classList.add('hidden');
-        endScreen.classList.remove('active');
-        endScreen.classList.add('hidden');
-        pauseScreen.classList.remove('active');
-        pauseScreen.classList.add('hidden');
-        hud.classList.remove('hidden');
-        mode = 'playing';
-        resetGame();
-      }
-
-      // Pointer Events
-      function updatePointer(e) {
-        const rect = canvas.getBoundingClientRect();
-        pointerX = e.clientX - rect.left;
-        pointerY = e.clientY - rect.top;
-      }
-
-      canvas.addEventListener('pointerdown', e => {
-        if (mode !== 'playing') return;
-        AudioFX.init();
-        updatePointer(e);
-        pointerDown = true;
-        if (throwCooldown <= 0) throwFish(pointerX, pointerY);
-      });
-
-      canvas.addEventListener('pointermove', e => {
-        updatePointer(e);
-      });
-
-      window.addEventListener('pointerup', () => {
-        pointerDown = false;
-      });
-
-      // UI Buttons
-      playBtn.addEventListener('click', startGame);
-      playAgainBtn.addEventListener('click', startGame);
-      restartPauseBtn.addEventListener('click', startGame);
-
-      pauseBtn.addEventListener('click', () => {
-        if (mode === 'playing') {
-          mode = 'paused';
-          pauseScreen.classList.remove('hidden');
-          pauseScreen.classList.add('active');
-        }
-      });
-
-      resumeBtn.addEventListener('click', () => {
-        if (mode === 'paused') {
-          mode = 'playing';
-          pauseScreen.classList.remove('active');
-          pauseScreen.classList.add('hidden');
-        }
-      });
-
-      muteBtn.addEventListener('click', () => {
-        AudioFX.init();
-        AudioFX.toggleMute();
-      });
-
-      requestAnimationFrame(loop);
-    })();
-  </script>
+        // Inicialização
+        renderGames();
+    </script>
 </body>
 </html>
